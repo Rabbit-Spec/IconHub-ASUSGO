@@ -1,0 +1,11 @@
+.DS_Store
+._*
+.plugin-build*
+__pycache__/
+*.pyc
+dist/
+/iconhub.tar.gz
+/version
+/repo-automation/
+/studio/
+/tools/
