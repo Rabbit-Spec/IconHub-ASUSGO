@@ -51,6 +51,8 @@ To avoid both ASUS Router App cache desynchronization and JFFS flash exhaustion,
 
 ## Usage
 
+The browser loads the catalog by default. Router-side downloads are limited to the built-in HTTPS sources, with a 4 MiB limit for the index and 512 KiB per thumbnail. Custom mirrors are browser-only. Router fallback uses the same repository on GitHub.
+
 Open **IconHub (图标补完计划)** in SoftCenter. The left list sorts LAN clients by IPv4 address with `All / Online / Set / Unset` quick filters while filtering out WAN/modem and cross-subnet ARP entries. Selecting a device pins its current target summary at the top of the right panel, where **Edit Device** lets you rename the client (`custom_clientlist`, preserving existing ROG/App fields) or configure DHCP static IP bindings in router mode (`dhcp_staticlist` with smooth `restart_dnsmasq` reload), and displays hostname-matched quick suggestions above the icon grid. Click any catalog icon to apply it immediately, or use **Upload Local Image** to crop and optionally fill a local picture with `#F3F3F5` at `60%~100%` scale before writing straight to the router. WebUI icons update at once; pull down to refresh the device list in the ASUS Router mobile App to sync the updated `usericon_update_time` and MD5 index.
 
 ---

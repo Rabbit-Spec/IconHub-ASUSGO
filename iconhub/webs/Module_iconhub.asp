@@ -20,8 +20,8 @@
 	<script type="text/javascript" src="/js/httpApi.js"></script>
 	<style>
 		.ih_wrap {
-			--ih-accent: #0ea5e9;
-			--ih-accent-strong: #2563eb;
+			--ih-accent: #0475a8;
+			--ih-accent-strong: #075985;
 			--ih-accent-border: #38bdf8;
 			--ih-accent-glow: rgba(14,165,233,0.28);
 			--ih-bg-card: #161c24;
@@ -66,21 +66,51 @@
 		}
 		#app[skin=TS] .ih_wrap,
 		#app[skin=TX] .ih_wrap {
-			--ih-accent: #158f80;
-			--ih-accent-strong: #0d9488;
+			--ih-accent: #08776b;
+			--ih-accent-strong: #115e59;
 			--ih-accent-border: #2ed9c3;
 			--ih-accent-glow: rgba(46,217,195,0.25);
 		}
 		#app[skin=TUF] .ih_wrap {
-			--ih-accent: #d0982c;
-			--ih-accent-strong: #a87616;
-			--ih-accent-border: #eab308;
+			--ih-accent: #976006;
+			--ih-accent-strong: #794600;
+			--ih-accent-border: #f5b632;
 			--ih-accent-glow: rgba(208,152,44,0.28);
 		}
+
+		#app[skin=ASUSWRT] .ih_wrap:not(.ih_light) {
+			--ih-bg-card: #293a44; --ih-bg-head: #324650; --ih-bg-sub: #223039;
+			--ih-bg-input: #1b2932; --ih-bg-hover: #364c57; --ih-bg-chip: #253640;
+			--ih-border-strong: #50636e; --ih-text-muted: #bbcbd4;
+		}
+		#app[skin=ROG] .ih_wrap:not(.ih_light) {
+			--ih-bg-card: #181623; --ih-bg-head: #241e2d; --ih-bg-sub: #120f1d;
+			--ih-bg-input: #0e0c16; --ih-bg-hover: #2f2231; --ih-bg-chip: #211b2b;
+			--ih-border-strong: #483949; --ih-text-muted: #bcb7c8;
+		}
+		#app[skin=TS] .ih_wrap:not(.ih_light) {
+			--ih-bg-card: #17262b; --ih-bg-head: #20343b; --ih-bg-sub: #101f25;
+			--ih-bg-input: #0e1a20; --ih-bg-hover: #253e42; --ih-bg-chip: #1c3135;
+			--ih-border-strong: #39575b; --ih-text-muted: #abbdc3;
+		}
+		#app[skin=TUF] .ih_wrap:not(.ih_light) {
+			--ih-bg-card: #202124; --ih-bg-head: #2a2b2e; --ih-bg-sub: #18191b;
+			--ih-bg-input: #131416; --ih-bg-hover: #36332e; --ih-bg-chip: #28292c;
+			--ih-border-strong: #504e49; --ih-text-muted: #c2c2c2;
+		}
+		.ih_wrap.ih_light .ih_status_ok { color: #047857; }
+		.ih_wrap.ih_light .ih_status_warn { color: #92400e; }
+		.ih_wrap.ih_light .ih_status_err { color: #b91c1c; }
+		/* 隔离软件中心 .FormTitle b 和 #app[skin] .active 的全局配色。 */
+		#app .ih_wrap b { color: inherit; font-weight: 600; }
+		.ih_wrap .ih_modal { max-height: calc(100vh - 32px); overflow-y: auto; }
+		.ih_wrap .ih_modal_foot { flex-wrap: wrap; }
+		.ih_wrap .ih_select option { color: var(--ih-text); background: var(--ih-bg-input); }
 
 		/* 现代页头，对齐系统级插件风格；UI4 嵌入软件中心 iframe 时隐藏重复页头与华硕骨架占位并归零左右偏移 */
 		body.ih_embedded { margin: 0 !important; padding: 0 !important; overflow-x: hidden; }
 		body.ih_embedded #TopBanner,
+		body.ih_embedded #tabMenu,
 		body.ih_embedded #footer { display: none !important; height: 0 !important; margin: 0 !important; padding: 0 !important; }
 		body.ih_embedded table.content { width: 100% !important; margin: 0 auto !important; padding: 0 !important; }
 		body.ih_embedded table.content > tbody > tr > td[width="17"],
@@ -150,6 +180,7 @@
 			width: 100%; box-sizing: border-box;
 		}
 		.ih_select, .ih_input {
+			min-width: 0; max-width: 100%;
 			height: 28px; box-sizing: border-box; padding: 0 8px;
 			background: var(--ih-bg-input); color: var(--ih-text);
 			border: 1px solid var(--ih-border-strong); border-radius: 5px;
@@ -158,9 +189,9 @@
 		.ih_select:focus, .ih_input:focus { border-color: var(--ih-accent-border); }
 		.ih_input:disabled { opacity: 0.48; cursor: not-allowed; }
 
-		.ih_status_ok { color: #10b981; font-weight: 600; }
+		.ih_status_ok { color: #40dca8; font-weight: 600; }
 		.ih_status_warn { color: #f59e0b; font-weight: 600; }
-		.ih_status_err { color: #ef4444; font-weight: 600; }
+		.ih_status_err { color: #ff9292; font-weight: 600; }
 
 		/* 现代折叠设置卡片（替代旧式 FormTable） */
 		.ih_settings_card {
@@ -177,7 +208,7 @@
 			padding: 10px 12px; display: grid;
 			grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px 14px;
 		}
-		.ih_field { display: flex; flex-direction: column; gap: 4px; }
+		.ih_field { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 		.ih_field_full { grid-column: 1 / -1; }
 		.ih_field label { font-size: 11px; color: var(--ih-text-muted); font-weight: 600; }
 		.ih_field_row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -237,7 +268,7 @@
 			white-space: nowrap;
 		}
 		.ih_cfilter:hover { border-color: var(--ih-accent-border); color: var(--ih-text-strong); }
-		.ih_cfilter.active {
+		#app .ih_wrap .ih_cfilter.active {
 			background: var(--ih-accent); border-color: var(--ih-accent-border);
 			color: #fff; font-weight: 600;
 		}
@@ -250,7 +281,7 @@
 			transition: background 0.15s, border-color 0.15s;
 		}
 		.ih_client_item:hover { background: var(--ih-bg-hover); }
-		.ih_client_item.active {
+		#app .ih_wrap .ih_client_item.active {
 			background: linear-gradient(90deg, var(--ih-accent-glow), transparent);
 			border-color: var(--ih-accent-border); border-left-color: var(--ih-accent);
 		}
@@ -300,7 +331,7 @@
 			background: var(--ih-bg-sub); border: 1px solid var(--ih-border);
 		}
 		.ih_target_left {
-			display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;
+			display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 155px;
 		}
 		.ih_target_avatar {
 			width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
@@ -315,7 +346,7 @@
 			font-size: 12px; color: var(--ih-text);
 		}
 		.ih_target_actions {
-			display: flex; align-items: center; gap: 5px; flex-shrink: 0;
+			display: flex; align-items: center; gap: 5px; flex-wrap: wrap; max-width: 100%;
 		}
 
 		/* 一级横向胶囊分类栏 */
@@ -342,7 +373,7 @@
 			border: 1px solid var(--ih-border-strong); user-select: none; transition: all 0.15s;
 		}
 		.ih_cat_tab:hover { border-color: var(--ih-accent-border); }
-		.ih_cat_tab.active {
+		#app .ih_wrap .ih_cat_tab.active {
 			background: linear-gradient(135deg, var(--ih-accent-strong), var(--ih-accent));
 			border-color: var(--ih-accent-border); color: #fff; font-weight: 600;
 			box-shadow: 0 2px 8px var(--ih-accent-glow);
@@ -356,7 +387,7 @@
 		/* 二级厂商筛选独立底板 */
 		.ih_subcats_panel {
 			margin-top: 8px; padding: 7px 8px; background: var(--ih-bg-sub);
-			border: 1px solid rgba(16,185,129,0.28); border-radius: 6px;
+			border: 1px solid var(--ih-border-strong); border-radius: 6px;
 		}
 		.ih_subcats_head {
 			display: flex; justify-content: space-between; align-items: center;
@@ -369,14 +400,14 @@
 		.ih_subcats.expanded { max-height: 170px; overflow-y: auto; }
 		.ih_subcat_tab {
 			display: inline-flex; align-items: center; gap: 3px;
-			padding: 3px 8px; font-size: 11px; border-radius: 5px; cursor: pointer;
+			padding: 3px 8px; font-size: 11px; line-height: 18px; border-radius: 5px; cursor: pointer;
 			background: var(--ih-bg-chip); color: var(--ih-text);
 			border: 1px solid var(--ih-border-strong); user-select: none; transition: all 0.15s;
 		}
-		.ih_subcat_tab:hover { border-color: #10b981; }
-		.ih_subcat_tab.active {
-			background: linear-gradient(135deg, #059669, #10b981);
-			border-color: #34d399; color: #fff; font-weight: 600;
+		.ih_subcat_tab:hover { border-color: var(--ih-accent-border); }
+		#app .ih_wrap .ih_subcat_tab.active {
+			background: linear-gradient(135deg, var(--ih-accent-strong), var(--ih-accent));
+			border-color: var(--ih-accent-border); color: #fff; font-weight: 600;
 		}
 
 		/* 智能匹配推荐条 */
@@ -555,7 +586,7 @@
 		var iconIndex = null;
 		var activeGroup = "ALL";
 		var activeCat = "ALL";
-		var groupCatMap = {};
+		var groupCatMap = Object.create(null);
 		var filteredIcons = [];
 		var renderedCount = 0;
 		var ICON_PAGE_SIZE = 80;
@@ -1141,6 +1172,7 @@
 				$.ajax({
 					type: "GET",
 					url: url,
+					jsonp: false,
 					dataType: "json",
 					cache: !forceRefresh,
 					timeout: 5000,
@@ -1169,7 +1201,8 @@
 
 		function loadIndexViaRouter() {
 			var candidates = getCandidateMirrors();
-			var tryUrl = buildAssetUrl(candidates[0] || "raw", "dist/icons.json");
+			var routerMirror = candidates[0] === "custom" ? "raw" : (candidates[0] || "raw");
+			var tryUrl = buildAssetUrl(routerMirror, "dist/icons.json");
 			var reqId = makeReqId();
 			setSourceStatus("<span class='ih_status_warn'>路由器正在拉取索引...</span>");
 			callApi("proxy_fetch", { "iconhub_proxy_url": tryUrl, "iconhub_req_id": reqId }, 18000, function(res) {
@@ -1182,7 +1215,7 @@
 						var txt = b64ToUtf8(b64.trim());
 						var data = JSON.parse(txt);
 						if (data && Array.isArray(data.icons)) {
-							activeMirrorKey = candidates[0] || "raw";
+							activeMirrorKey = routerMirror;
 							onIndexLoaded(data, "router", false);
 							return;
 						}
@@ -1223,15 +1256,15 @@
 			}
 
 			var cats = iconIndex.categories || [];
-			groupCatMap = {};
+			groupCatMap = Object.create(null);
 			var topItems = [];
-			var seenGroup = {};
+			var seenGroup = Object.create(null);
 
 			for (var i = 0; i < cats.length; i++) {
 				var c = cats[i];
 				var grp = c.group || "";
 				if (grp) {
-					if (!groupCatMap[grp]) groupCatMap[grp] = {};
+					if (!groupCatMap[grp]) groupCatMap[grp] = Object.create(null);
 					groupCatMap[grp][c.id] = true;
 					if (!seenGroup[grp]) {
 						seenGroup[grp] = {
@@ -1252,7 +1285,7 @@
 				var item = topItems[j];
 				var act = item.isGroup ? (activeGroup === item.id) : (activeGroup === "ALL" && activeCat === item.id);
 				var arrow = item.isGroup ? " ▾" : "";
-				html += "<span class='ih_cat_tab" + (act ? " active" : "") + "' onclick='selectTop(" + JSON.stringify(item.id) + ", " + (item.isGroup ? "true" : "false") + ");'>" +
+				html += "<span class='ih_cat_tab" + (act ? " active" : "") + "' data-id='" + escapeHtml(item.id) + "' onclick='selectTop(this.dataset.id, " + (item.isGroup ? "true" : "false") + ");'>" +
 					escapeHtml(item.label) + arrow + "</span>";
 			}
 			box.innerHTML = html;
@@ -1265,7 +1298,7 @@
 				for (var k = 0; k < grpObj.children.length; k++) {
 					var sc = grpObj.children[k];
 					var sAct = (activeCat === sc.id) ? " active" : "";
-					subHtml += "<span class='ih_subcat_tab" + sAct + "' onclick='selectSubCat(" + JSON.stringify(sc.id) + ");'>" +
+					subHtml += "<span class='ih_subcat_tab" + sAct + "' data-id='" + escapeHtml(sc.id) + "' onclick='selectSubCat(this.dataset.id);'>" +
 						escapeHtml(sc.zh || sc.id) + "</span>";
 				}
 				subBox.innerHTML = subHtml;
@@ -1703,7 +1736,7 @@
 						var line = lines[i];
 						if (!line) continue;
 						var p = line.split("|");
-						if (p.length < 5) continue;
+						if (p.length < 5 || !/^[0-9A-F]{12}$/.test(p[0])) continue;
 						var ipVal = (p[1] || "").trim() || "-";
 						var isStatic = false, staticIp = "-", hn = "", nm = "";
 						if (p.length >= 8) {
@@ -2077,6 +2110,7 @@
 		}
 
 		function executeApplyCatalogIcon(ic, imgUrl, targetMac, targetSize, newName) {
+			var proxyUrl = activeMirrorKey === "custom" ? buildAssetUrl("raw", ic.thumb) : imgUrl;
 			var onDone = newName ? function(kb) {
 				renameClientAfterIcon(targetMac, newName, ic.name, kb);
 			} : null;
@@ -2091,11 +2125,11 @@
 					var dataUri = encodeImageElementToDataUri(img, targetSize);
 					submitIconToRouter(targetMac, dataUri, ic.name, onDone);
 				} catch (e) {
-					fallbackProxyAndApply(imgUrl, targetMac, targetSize, ic.name, onDone);
+					fallbackProxyAndApply(proxyUrl, targetMac, targetSize, ic.name, onDone);
 				}
 			};
 			img.onerror = function() {
-				fallbackProxyAndApply(imgUrl, targetMac, targetSize, ic.name, onDone);
+				fallbackProxyAndApply(proxyUrl, targetMac, targetSize, ic.name, onDone);
 			};
 			img.src = imgUrl;
 		}
@@ -2752,7 +2786,7 @@
 												<div class="ih_title_group">
 													<div class="ih_title">
 														<span>图标补完计划</span>
-														<span id="ih_ver_badge" class="ih_ver">v0.0.5</span>
+														<span id="ih_ver_badge" class="ih_ver">v0.0.6</span>
 													</div>
 													<div class="ih_desc">
 														写入华硕原生 <code>/jffs/usericon/</code>，设置后路由器「网络地图」与 ASUS Router 手机 App 自动同步。
@@ -2807,7 +2841,7 @@
 													</div>
 													<div class="ih_field ih_field_full">
 														<label>自定义加速前缀</label>
-														<input type="text" id="ih_custom_mirror" class="ih_input" style="width:100%;" placeholder="如 https://ghfast.top 或支持 {url} 占位符的代理模板" />
+														<input type="text" id="ih_custom_mirror" class="ih_input" style="width:100%;" placeholder="仅浏览器使用，支持 {url} 占位符。路由器中转使用 GitHub 原站" />
 													</div>
 													<div class="ih_field ih_field_full" style="border-top:1px solid var(--ih-border);padding-top:8px;margin-top:2px;">
 														<div class="ih_field_row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">

@@ -49,13 +49,14 @@ platform_test() {
 }
 
 install_now() {
-	ih_log "清理旧版文件（保留 /jffs/usericon 已设置图标）..."
-	rm -f /koolshare/scripts/iconhub_*.sh >/dev/null 2>&1
-	rm -f /koolshare/scripts/uninstall_iconhub.sh >/dev/null 2>&1
-	rm -f /koolshare/webs/Module_iconhub.asp >/dev/null 2>&1
-	rm -f /koolshare/res/icon-iconhub.png >/dev/null 2>&1
-	rm -f /koolshare/iconhub/version >/dev/null 2>&1
-
+	local file
+	for file in version scripts/iconhub_api.sh uninstall.sh webs/Module_iconhub.asp res/icon-iconhub.png; do
+		[ -s "$DIR/$file" ] && [ ! -L "$DIR/$file" ] || {
+			ih_log "安装包缺少有效文件 $file，退出安装！"
+			exit 1
+		}
+	done
+	ih_log "安装插件文件，保留已有图标和设置..."
 	mkdir -p /koolshare/iconhub \
 		/koolshare/scripts \
 		/koolshare/webs \
@@ -65,19 +66,25 @@ install_now() {
 		exit 1
 	}
 
-	cp -f "$DIR/version" /koolshare/iconhub/version && \
-	cp -f "$DIR/scripts/"* /koolshare/scripts/ && \
-	cp -f "$DIR/uninstall.sh" /koolshare/scripts/uninstall_iconhub.sh && \
-	cp -f "$DIR/webs/"* /koolshare/webs/ && \
-	cp -f "$DIR/res/"* /koolshare/res/ || {
-		ih_log "错误：复制插件文件失败！"
+	# 先在目标文件系统暂存全部文件，避免空间不足时提前删除旧版。
+	stage="/koolshare/iconhub/.install_$$"
+	mkdir "$stage" || exit 1
+	trap 'rm -f "$stage/version" "$stage/iconhub_api.sh" "$stage/uninstall_iconhub.sh" "$stage/Module_iconhub.asp" "$stage/icon-iconhub.png"; rmdir "$stage"' EXIT
+	cp "$DIR/version" "$stage/version" &&
+	cp "$DIR/scripts/iconhub_api.sh" "$stage/iconhub_api.sh" &&
+	cp "$DIR/uninstall.sh" "$stage/uninstall_iconhub.sh" &&
+	cp "$DIR/webs/Module_iconhub.asp" "$stage/Module_iconhub.asp" &&
+	cp "$DIR/res/icon-iconhub.png" "$stage/icon-iconhub.png" &&
+	chmod 0755 "$stage/iconhub_api.sh" "$stage/uninstall_iconhub.sh" &&
+	chmod 0644 "$stage/version" "$stage/Module_iconhub.asp" "$stage/icon-iconhub.png" &&
+	mv -f "$stage/iconhub_api.sh" /koolshare/scripts/ &&
+	mv -f "$stage/uninstall_iconhub.sh" /koolshare/scripts/ &&
+	mv -f "$stage/Module_iconhub.asp" /koolshare/webs/ &&
+	mv -f "$stage/icon-iconhub.png" /koolshare/res/ &&
+	mv -f "$stage/version" /koolshare/iconhub/ || {
+		ih_log "错误：安装插件文件失败！"
 		exit 1
 	}
-
-	chmod 0755 /koolshare/scripts/iconhub_*.sh \
-		/koolshare/scripts/uninstall_iconhub.sh
-	chmod 0644 /koolshare/webs/Module_iconhub.asp \
-		/koolshare/res/icon-iconhub.png
 
 	dbus_nset iconhub_repo "Rabbit-Spec/ASUS_Router_Icon"
 	dbus_nset iconhub_branch "main"
@@ -87,7 +94,7 @@ install_now() {
 
 	local cur_ver
 	cur_ver=$(tr -d ' \r\n' < /koolshare/iconhub/version 2>/dev/null)
-	[ -n "$cur_ver" ] || cur_ver="0.0.5"
+	[ -n "$cur_ver" ] || cur_ver="0.0.6"
 
 	dbus set iconhub_version="$cur_ver" && \
 	dbus set softcenter_module_iconhub_name="iconhub" && \

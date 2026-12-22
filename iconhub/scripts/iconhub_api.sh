@@ -16,12 +16,13 @@ if ! type http_response >/dev/null 2>&1; then
 fi
 
 b64_encode() {
-	if [ -x /koolshare/bin/base64_encode ]; then
+	# 部分固件自带的 base64_encode 在 400 KiB 后截断，优先使用流式编码。
+	if which base64 >/dev/null 2>&1; then
+		base64 2>/dev/null | tr -d '\r\n'
+	elif [ -x /koolshare/bin/base64_encode ]; then
 		/koolshare/bin/base64_encode 2>/dev/null | tr -d '\r\n'
 	elif which base64_encode >/dev/null 2>&1; then
 		base64_encode 2>/dev/null | tr -d '\r\n'
-	elif which base64 >/dev/null 2>&1; then
-		base64 2>/dev/null | tr -d '\r\n'
 	elif which openssl >/dev/null 2>&1; then
 		openssl base64 -A 2>/dev/null | tr -d '\r\n'
 	else
@@ -87,7 +88,7 @@ case "$1" in
 esac
 
 norm_mac() {
-	printf '%s' "$1" | tr -d ':- \r\n\t' | tr 'a-f' 'A-F'
+	printf '%s' "$1" | tr -d ': \r\n\t-' | tr 'a-f' 'A-F'
 }
 
 is_valid_mac() {
@@ -441,7 +442,10 @@ get_client_icon() {
 }
 
 reset_md5_index() {
-	rm -f "${USERICON_DIR}/usericon_md5.json" >/dev/null 2>&1 || true
+	rm -f "${USERICON_DIR}/usericon_md5.json" || {
+		http_response "ERR:RESET_INDEX_FAILED"
+		return
+	}
 	http_response "OK"
 }
 
@@ -518,11 +522,11 @@ prepare_client_meta() {
 	[ -n "$cur_sx" ] || cur_sx="0"
 	next_sx="$cur_sx"
 
+	if [ "$dhcp_mode" != "keep" ] && [ "$sw_mode" != "1" ]; then
+		http_response "ERR:NOT_ROUTER_MODE"
+		return
+	fi
 	if [ "$dhcp_mode" = "bind" ]; then
-		if [ -n "$sw_mode" ] && [ "$sw_mode" != "1" ]; then
-			http_response "ERR:NOT_ROUTER_MODE"
-			return
-		fi
 		rc_err=$(awk -v ip="$dhcp_ip" -v lip="$lan_ip" -v lmask="$lan_mask" '
 		function bit_and8(a, b,    res, bit, va, vb) {
 			res = 0; bit = 1
@@ -585,7 +589,7 @@ prepare_client_meta() {
 	dst_out="${UPLOAD_DIR}/iconhub_meta${suf}.txt"
 
 	if [ "$name_set" = "1" ]; then
-		nvram get custom_clientlist 2>/dev/null | tr -d '\r\n' > "$tmp_custom" || : > "$tmp_custom"
+		nvram get custom_clientlist > "$tmp_custom" || { http_response "ERR:READ_CLIENTS_FAILED"; return; }
 		awk -v target_mac="$mac" -v mac_c="$mac_c" -v new_name="$new_name" '
 		function norm(m,    s) {
 			s = toupper(m)
@@ -618,7 +622,11 @@ prepare_client_meta() {
 				out = out "<" new_name ">" mac_c ">0>0>>"
 			}
 			printf "%s", out
-		}' "$tmp_custom" > "$tmp_c_new"
+		}' "$tmp_custom" > "$tmp_c_new" || {
+			rm -f "$tmp_custom" "$tmp_c_new"
+			http_response "ERR:CLIENT_BUILD_FAILED"
+			return
+		}
 		if [ "$(cat "$tmp_custom" 2>/dev/null)" != "$(cat "$tmp_c_new" 2>/dev/null)" ]; then
 			custom_changed=1
 		fi
@@ -626,7 +634,7 @@ prepare_client_meta() {
 	fi
 
 	if [ "$dhcp_mode" = "bind" ] || [ "$dhcp_mode" = "unbind" ]; then
-		nvram get dhcp_staticlist 2>/dev/null | tr -d '\r\n' > "$tmp_static" || : > "$tmp_static"
+		nvram get dhcp_staticlist > "$tmp_static" || { rm -f "$tmp_custom" "$tmp_c_new" "$tmp_static"; http_response "ERR:READ_DHCP_FAILED"; return; }
 		rc_err=$(awk -v target_mac="$mac" -v mac_c="$mac_c" -v mode="$dhcp_mode" -v new_ip="$dhcp_ip" -v out_path="$tmp_s_new" '
 		function norm(m,    s) {
 			s = toupper(m)
@@ -639,8 +647,7 @@ prepare_client_meta() {
 			close(ARGV[1])
 			n = split(raw, recs, "<")
 			out = ""
-			dns_keep = ""
-			host_keep = ""
+			suffix = ">>"
 			for (i = 1; i <= n; i++) {
 				if (recs[i] == "") continue
 				np = split(recs[i], p, ">")
@@ -652,21 +659,23 @@ prepare_client_meta() {
 					exit
 				}
 				if (m == target_mac) {
-					if (np >= 3) dns_keep = p[3]
-					if (np >= 4) host_keep = p[4]
+					# 保留固件扩展字段及空字段原有顺序。
+					suffix = ""
+					for (j = 3; j <= np || j <= 4; j++) suffix = suffix ">" p[j]
 					continue
 				}
 				out = out "<" recs[i]
 			}
 			if (mode == "bind") {
-				out = out "<" mac_c ">" new_ip ">" dns_keep ">" host_keep
+				out = out "<" mac_c ">" new_ip suffix
 			}
 			printf "%s", out > out_path
 			close(out_path)
 			printf "OK"
 		}' "$tmp_static")
 
-		if [ "$rc_err" != "OK" ]; then
+		if [ "$rc_err" != "OK" ] || [ ! -f "$tmp_s_new" ]; then
+			[ "$rc_err" != "OK" ] || rc_err="ERR:DHCP_BUILD_FAILED"
 			rm -f "$tmp_custom" "$tmp_c_new" "$tmp_static" "$tmp_s_new"
 			http_response "${rc_err:-ERR:DHCP_BUILD_FAILED}"
 			return
@@ -737,61 +746,88 @@ save_config() {
 	http_response "OK"
 }
 
-proxy_fetch() {
+# 路由器只中转内置 HTTPS 源的静态图库文件，自定义镜像由浏览器访问。
+proxy_fetch() (
 	mkdir -p "$UPLOAD_DIR" || {
 		http_response "ERR:MKDIR_UPLOAD_FAILED"
 		return
 	}
 
-	local suf url tmp_bin tmp_out dst_out sz
+	# 子 shell 退出时 BusyBox 已释放 local 变量，清理钩子需要保留 work 和 tmp_out。
 	suf=$(consume_req_suffix)
+	alternate=""
 	url=$(dbus get iconhub_proxy_url 2>/dev/null | tr -d '\r\n')
 	dbus remove iconhub_proxy_url >/dev/null 2>&1 || true
 
+	# 分开校验来源、仓库路径和资源类型，禁止端口、认证信息及路径回退。
 	case "$url" in
-		http://*|https://*) ;;
-		*)
-			http_response "ERR:INVALID_URL"
-			return
-			;;
+		https://raw.githubusercontent.com/*) path=${url#https://raw.githubusercontent.com/} ;;
+		https://ghfast.top/https://raw.githubusercontent.com/*|https://gh-proxy.com/https://raw.githubusercontent.com/*)
+			path=${url#*raw.githubusercontent.com/} ;;
+		https://fastly.jsdelivr.net/gh/*|https://gcore.jsdelivr.net/gh/*|https://cdn.jsdelivr.net/gh/*)
+			spec=${url#*/gh/}
+			printf '%s' "$spec" | LC_ALL=C grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+@[^@]+$' || {
+				http_response "ERR:INVALID_URL"
+				return
+			}
+			path=${spec%@*}/${spec#*@}
+			case "$url" in
+				https://gcore.jsdelivr.net/*) alternate="https://fastly.jsdelivr.net/gh/$spec" ;;
+				*) alternate="https://gcore.jsdelivr.net/gh/$spec" ;;
+			esac ;;
+		*) http_response "ERR:INVALID_URL"; return ;;
 	esac
-
-	if printf '%s' "$url" | grep -Eq '[[:space:]"'\''<>]'; then
-		http_response "ERR:UNSAFE_URL"
+	if ! printf '%s' "$path" | LC_ALL=C grep -Eq '^([A-Za-z0-9_.-]+/){3,}dist/(icons\.json|thumbs/[A-Za-z0-9_.-]+\.(png|jpg|jpeg|webp))$'; then
+		http_response "ERR:INVALID_URL"
 		return
 	fi
+	case "$url" in
+		*/../*|*/./*) http_response "ERR:INVALID_URL"; return ;;
+		*/dist/icons.json) limit=4194304 ;;
+		*) limit=524288 ;;
+	esac
 
 	if ! which curl >/dev/null 2>&1; then
 		http_response "ERR:NO_CURL"
 		return
 	fi
 
-	tmp_bin="/tmp/iconhub_fetch_$$.bin"
-	if ! curl -fsSL --connect-timeout 8 --max-time 15 "$url" 2>/dev/null | head -c 524289 > "$tmp_bin"; then
-		rm -f "$tmp_bin"
+	work="/tmp/iconhub_fetch_$$"
+	(umask 077; mkdir "$work") || { http_response "ERR:MKDIR_FAILED"; return; }
+	tmp_out="$UPLOAD_DIR/.iconhub_proxy_$$.tmp"
+	dst_out="$UPLOAD_DIR/iconhub_proxy$suf.txt"
+	trap 'rm -f "$tmp_out" "$work/ok" "$work/response"; rmdir "$work"' EXIT
+
+	# BusyBox 管道只返回最后一个命令的状态。分开记录 curl 结果和 HTTP 状态，
+	# 即使没有 Content-Length 也限制落盘大小，不跟随跨站重定向。
+	# 部分节点会返回 301，且 GitHub 原站可能不可达。仅尝试同一资源的
+	# 另一内置节点和原站，总时长控制在前端 18 秒超时内。
+	raw="https://raw.githubusercontent.com/$path"
+	[ "$url" != "$raw" ] || raw=""
+	for source in "$url" "$alternate" "$raw"; do
+		[ -n "$source" ] || continue
+		rm -f "$work/ok"
+		(
+			curl -q -g -fsS --proto '=https' --connect-timeout 3 --max-time 5 \
+				-w '%{http_code}' "$source" 2>/dev/null && : > "$work/ok"
+		) | head -c "$((limit + 4))" > "$work/response" || { http_response "ERR:FETCH_FAILED"; return; }
+		sz=$(($(wc -c < "$work/response") - 3))
+		if [ "$sz" -gt "$limit" ]; then
+			http_response "ERR:RESPONSE_TOO_LARGE"
+			return
+		fi
+		if [ -f "$work/ok" ] && [ "$sz" -gt 0 ] && [ "$(tail -c 3 "$work/response")" = 200 ]; then
+			break
+		fi
+		sz=0
+	done
+	if [ "$sz" -eq 0 ]; then
 		http_response "ERR:FETCH_FAILED"
 		return
 	fi
 
-	sz=$(wc -c < "$tmp_bin" | tr -d ' ')
-	if [ -z "$sz" ] || [ "$sz" -eq 0 ]; then
-		rm -f "$tmp_bin"
-		http_response "ERR:EMPTY_RESPONSE"
-		return
-	fi
-	if [ "$sz" -gt 524288 ]; then
-		rm -f "$tmp_bin"
-		http_response "ERR:RESPONSE_TOO_LARGE"
-		return
-	fi
-
-	tmp_out="${UPLOAD_DIR}/.iconhub_proxy_$$.tmp"
-	dst_out="${UPLOAD_DIR}/iconhub_proxy${suf}.txt"
-	b64_encode < "$tmp_bin" > "$tmp_out"
-	rm -f "$tmp_bin"
-
-	if [ ! -s "$tmp_out" ]; then
-		rm -f "$tmp_out"
+	head -c "$sz" "$work/response" | b64_encode > "$tmp_out"
+	if [ "$(wc -c < "$tmp_out")" -ne "$(((sz + 2) / 3 * 4))" ]; then
 		http_response "ERR:ENCODE_FAILED"
 		return
 	fi
@@ -803,7 +839,7 @@ proxy_fetch() {
 		rm -f "$tmp_out"
 		http_response "ERR:WRITE_PROXY_TEMP_FAILED"
 	fi
-}
+)
 
 case "$CMD" in
 	list_clients)
