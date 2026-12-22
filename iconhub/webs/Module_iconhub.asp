@@ -2786,7 +2786,7 @@
 												<div class="ih_title_group">
 													<div class="ih_title">
 														<span>图标补完计划</span>
-														<span id="ih_ver_badge" class="ih_ver">v0.0.6</span>
+														<span id="ih_ver_badge" class="ih_ver">v0.0.7</span>
 													</div>
 													<div class="ih_desc">
 														写入华硕原生 <code>/jffs/usericon/</code>，设置后路由器「网络地图」与 ASUS Router 手机 App 自动同步。
