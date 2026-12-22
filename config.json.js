@@ -1,6 +1,6 @@
 {
     "module": "iconhub",
-    "version": "0.0.8",
+    "version": "0.0.9",
     "title": "图标补完计划",
     "description": "在线浏览并一键补全华硕路由器与手机 App 客户端自定义图标",
     "author": "Rabbit-Spec",
@@ -14,7 +14,7 @@
     ],
     "tags": "工具",
     "link": "https://github.com/Rabbit-Spec/IconHub-ASUSGO",
-    "changelog": "优化 ASUSWRT、ROG、TUF 和天选四套主题的配色、面板、边框与弹窗。路由器设备列表和图标库改用 6 像素圆角滚动条，悬停时显示主题色。保留原有布局和操作方式。",
-    "build_date": "2026-12-22_18:56:38",
-    "md5": "03e05733ea9183686250ef2d7ce8962b"
+    "changelog": "修复「还原默认」弹窗确认后快速切换其他设备时，前端误清空新选中设备图标状态的竞态问题；同步为应用图标与本地上传弹窗锁定目标 MAC 快照，避免跨设备误操作。",
+    "build_date": "2026-12-22_19:27:23",
+    "md5": "2404870e28a575e56b44756206d349a5"
 }

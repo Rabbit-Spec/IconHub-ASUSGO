@@ -94,7 +94,7 @@ install_now() {
 
 	local cur_ver
 	cur_ver=$(tr -d ' \r\n' < /koolshare/iconhub/version 2>/dev/null)
-	[ -n "$cur_ver" ] || cur_ver="0.0.8"
+	[ -n "$cur_ver" ] || cur_ver="0.0.9"
 
 	dbus set iconhub_version="$cur_ver" && \
 	dbus set softcenter_module_iconhub_name="iconhub" && \

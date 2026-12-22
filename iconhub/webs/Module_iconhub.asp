@@ -704,6 +704,7 @@
 		var toastTimer = null;
 		var uploadImageEl = null;
 		var uploadFileName = "";
+		var uploadTargetMac = "";
 		var pendingApplyIcon = null;
 
 		var MIRROR_LABELS = {
@@ -2119,7 +2120,8 @@
 
 		function applyCatalogIcon(iconIdx) {
 			if (applyBusy) return;
-			if (!selectedMac) {
+			var targetMac = selectedMac;
+			if (!targetMac) {
 				showToast("请先在左侧点击选择一台设备", "err");
 				return;
 			}
@@ -2127,7 +2129,7 @@
 			if (!ic) return;
 
 			var imgUrl = buildAssetUrl(activeMirrorKey || "fastly", ic.thumb);
-			pendingApplyIcon = { iconIdx: iconIdx, ic: ic, imgUrl: imgUrl };
+			pendingApplyIcon = { iconIdx: iconIdx, ic: ic, imgUrl: imgUrl, targetMac: targetMac };
 
 			var target = getSelectedClient();
 			var mirror = activeMirrorKey || "fastly";
@@ -2141,7 +2143,7 @@
 				pImg.src = imgUrl;
 			}
 
-			E("ih_apply_target_name").innerText = target ? (target.name || formatMac(target.mac)) : formatMac(selectedMac);
+			E("ih_apply_target_name").innerText = target ? (target.name || formatMac(target.mac)) : formatMac(targetMac);
 			var metaParts = [];
 			if (target && target.hostname && target.hostname !== target.name) {
 				metaParts.push("主机名: " + target.hostname);
@@ -2149,7 +2151,7 @@
 			if (target && target.ip && target.ip !== "-") {
 				metaParts.push("IP: " + target.ip);
 			}
-			metaParts.push("MAC: " + formatMac(target ? target.mac : selectedMac));
+			metaParts.push("MAC: " + formatMac(target ? target.mac : targetMac));
 			E("ih_apply_target_meta").innerText = metaParts.join(" · ");
 
 			// Prefill router device name with catalog icon name (strip firmware-disallowed characters only)
@@ -2190,7 +2192,7 @@
 		}
 
 		function confirmApplyCatalogIcon(alsoRename) {
-			if (applyBusy || !pendingApplyIcon || !selectedMac) return;
+			if (applyBusy || !pendingApplyIcon || !pendingApplyIcon.targetMac) return;
 			var ic = pendingApplyIcon.ic;
 			var imgUrl = pendingApplyIcon.imgUrl;
 			var newName = "";
@@ -2210,7 +2212,7 @@
 				}
 			}
 
-			var targetMac = selectedMac;
+			var targetMac = pendingApplyIcon.targetMac;
 			var targetSize = parseInt(E("ih_icon_size").value, 10) || 128;
 			closeApplyIconModal();
 			executeApplyCatalogIcon(ic, imgUrl, targetMac, targetSize, newName);
@@ -2345,6 +2347,7 @@
 				showToast("请先在左侧点击选择一台设备", "err");
 				return;
 			}
+			uploadTargetMac = selectedMac;
 			var inp = E("ih_local_file");
 			inp.value = "";
 			inp.click();
@@ -2353,16 +2356,25 @@
 		function onLocalFileChange(inputEl) {
 			var file = inputEl && inputEl.files && inputEl.files[0];
 			if (!file) return;
+			var targetMac = uploadTargetMac || selectedMac;
+			uploadTargetMac = targetMac;
 			uploadFileName = (file.name || "本地图标").replace(/\.[^.]+$/, "");
 			var reader = new FileReader();
 			reader.onload = function(ev) {
 				var img = new Image();
 				img.onload = function() {
 					uploadImageEl = img;
-					var target = getSelectedClient();
+					uploadTargetMac = targetMac;
+					var target = null;
+					for (var i = 0; i < clientsList.length; i++) {
+						if (clientsList[i].mac === targetMac) {
+							target = clientsList[i];
+							break;
+						}
+					}
 					E("ih_up_target_label").innerText = target
 						? (target.name + " (" + formatMac(target.mac) + ")")
-						: formatMac(selectedMac);
+						: formatMac(targetMac);
 					E("ih_up_fill_bg").checked = true;
 					E("ih_up_scale").value = "78";
 					E("ih_up_scale_val").innerText = "78%";
@@ -2407,6 +2419,7 @@
 		function closeUploadModal() {
 			E("ih_upload_modal").style.display = "none";
 			uploadImageEl = null;
+			uploadTargetMac = "";
 		}
 
 		function ipToUint32(ip) {
@@ -2718,7 +2731,8 @@
 		}
 
 		function confirmUploadModal() {
-			if (!uploadImageEl || !selectedMac || applyBusy) return;
+			var mac = uploadTargetMac || selectedMac;
+			if (!uploadImageEl || !mac || applyBusy) return;
 			var targetSize = parseInt(E("ih_icon_size").value, 10) || 128;
 			var fill = E("ih_up_fill_bg").checked;
 			var scalePct = parseInt(E("ih_up_scale").value, 10) || 78;
@@ -2727,7 +2741,6 @@
 				fillRatio: scalePct / 100
 			});
 			var label = uploadFileName || "本地图标";
-			var mac = selectedMac;
 			closeUploadModal();
 			applyBusy = true;
 			submitIconToRouter(mac, uri, label);
@@ -2781,24 +2794,25 @@
 		}
 
 		function deleteSelectedIcon() {
-			if (!selectedMac || applyBusy) return;
-			if (!confirm("确认清除设备 " + formatMac(selectedMac) + " 的自定义图标并恢复默认吗？")) return;
+			var targetMac = selectedMac;
+			if (!targetMac || applyBusy) return;
+			if (!confirm("确认清除设备 " + formatMac(targetMac) + " 的自定义图标并恢复默认吗？")) return;
 			applyBusy = true;
 			// 提交 <MAC>>noupload 走 handle_upload_icon()，删除 .log 与 MD5 条目的同时强制刷新 usericon_update_time
 			nativeApplyUserIcon({
 				"action_mode": "apply",
-				"custom_usericon": selectedMac + ">noupload"
+				"custom_usericon": targetMac + ">noupload"
 			}, function() {
 				applyBusy = false;
 				for (var i = 0; i < clientsList.length; i++) {
-					if (clientsList[i].mac === selectedMac) {
+					if (clientsList[i].mac === targetMac) {
 						clientsList[i].hasIcon = false;
 						clientsList[i].iconUri = "";
 						break;
 					}
 				}
 				renderClients();
-				showToast("已恢复默认图标。", "ok");
+				showToast("已将 " + formatMac(targetMac) + " 恢复默认图标。", "ok");
 			}, function(err) {
 				applyBusy = false;
 				showToast("清除请求失败: " + err, "err");
@@ -2893,7 +2907,7 @@
 												<div class="ih_title_group">
 													<div class="ih_title">
 														<span>图标补完计划</span>
-														<span id="ih_ver_badge" class="ih_ver">v0.0.8</span>
+														<span id="ih_ver_badge" class="ih_ver">v0.0.9</span>
 													</div>
 													<div class="ih_desc">
 														写入华硕原生 <code>/jffs/usericon/</code>，设置后路由器「网络地图」与 ASUS Router 手机 App 自动同步。
