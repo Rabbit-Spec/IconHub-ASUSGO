@@ -78,12 +78,18 @@ colon_mac() {
 }
 
 # Do NOT overwrite $ACTION, which base.sh sets to $1 for http_response callback
+ARG1=""
+ARG2=""
 case "$1" in
 	''|*[!0-9]*)
 		CMD="$1"
+		ARG1="$2"
+		ARG2="$3"
 		;;
 	*)
 		CMD="$2"
+		ARG1="$3"
+		ARG2="$4"
 		;;
 esac
 
@@ -95,11 +101,14 @@ is_valid_mac() {
 	printf '%s' "$1" | grep -Eq '^[0-9A-F]{12}$'
 }
 
-# 按请求隔离临时输出文件名，避免刷新、批量读头像、中转拉取并发写入同一路径相互覆盖
+# 按请求隔离临时输出文件名，优先使用独立进程位置参数避免并发覆盖共享 dbus 键
 consume_req_suffix() {
 	local raw clean
-	raw=$(dbus get iconhub_req_id 2>/dev/null)
-	[ -n "$raw" ] && dbus remove iconhub_req_id >/dev/null 2>&1 || true
+	raw="$ARG1"
+	if [ -z "$raw" ]; then
+		raw=$(dbus get iconhub_req_id 2>/dev/null)
+		[ -n "$raw" ] && dbus remove iconhub_req_id >/dev/null 2>&1 || true
+	fi
 	clean=$(printf '%s' "$raw" | tr -cd 'A-Za-z0-9_' | cut -c 1-24)
 	if [ -n "$clean" ]; then
 		printf '_%s' "$clean"
@@ -413,8 +422,11 @@ get_client_icon() {
 
 	local suf raw_mac mac icon_file tmp_out dst_out
 	suf=$(consume_req_suffix)
-	raw_mac=$(dbus get iconhub_target_mac 2>/dev/null)
-	dbus remove iconhub_target_mac >/dev/null 2>&1 || true
+	raw_mac="$ARG2"
+	if [ -z "$raw_mac" ]; then
+		raw_mac=$(dbus get iconhub_target_mac 2>/dev/null)
+		dbus remove iconhub_target_mac >/dev/null 2>&1 || true
+	fi
 
 	mac=$(norm_mac "$raw_mac")
 	if ! is_valid_mac "$mac"; then
@@ -475,13 +487,16 @@ prepare_client_meta() {
 	local custom_b64="" dhcp_b64=""
 
 	suf=$(consume_req_suffix)
-	raw_mac=$(dbus get iconhub_target_mac 2>/dev/null)
+	raw_mac="$ARG2"
+	if [ -z "$raw_mac" ]; then
+		raw_mac=$(dbus get iconhub_target_mac 2>/dev/null)
+		dbus remove iconhub_target_mac >/dev/null 2>&1 || true
+	fi
 	name_set=$(dbus get iconhub_edit_name_set 2>/dev/null | tr -d ' \r\n\t')
 	name_b64=$(dbus get iconhub_edit_name_b64 2>/dev/null | tr -d ' \r\n\t')
 	dhcp_mode=$(dbus get iconhub_edit_dhcp_mode 2>/dev/null | tr -d ' \r\n\t')
 	dhcp_ip=$(dbus get iconhub_edit_dhcp_ip 2>/dev/null | tr -d ' \r\n\t')
 
-	dbus remove iconhub_target_mac >/dev/null 2>&1 || true
 	dbus remove iconhub_edit_name_set >/dev/null 2>&1 || true
 	dbus remove iconhub_edit_name_b64 >/dev/null 2>&1 || true
 	dbus remove iconhub_edit_dhcp_mode >/dev/null 2>&1 || true
@@ -800,11 +815,29 @@ proxy_fetch() (
 
 	# BusyBox 管道只返回最后一个命令的状态。分开记录 curl 结果和 HTTP 状态，
 	# 即使没有 Content-Length 也限制落盘大小，不跟随跨站重定向。
-	# 部分节点会返回 301，且 GitHub 原站可能不可达。仅尝试同一资源的
-	# 另一内置节点和原站，总时长控制在前端 18 秒超时内。
+	# 最多尝试 3 个内置 HTTPS 源（含国内反代 ghfast.top），总时长控制在前端 18 秒超时内。
 	raw="https://raw.githubusercontent.com/$path"
-	[ "$url" != "$raw" ] || raw=""
-	for source in "$url" "$alternate" "$raw"; do
+	alternate=""
+	alt2=""
+	case "$url" in
+		https://fastly.jsdelivr.net/*|https://gcore.jsdelivr.net/*|https://cdn.jsdelivr.net/*)
+			alternate="https://ghfast.top/$raw"
+			alt2="$raw"
+			;;
+		https://ghfast.top/*)
+			alternate="https://gh-proxy.com/$raw"
+			alt2="$raw"
+			;;
+		https://gh-proxy.com/*)
+			alternate="https://ghfast.top/$raw"
+			alt2="$raw"
+			;;
+		https://raw.githubusercontent.com/*)
+			alternate="https://ghfast.top/$raw"
+			alt2="https://gh-proxy.com/$raw"
+			;;
+	esac
+	for source in "$url" "$alternate" "$alt2"; do
 		[ -n "$source" ] || continue
 		rm -f "$work/ok"
 		(
